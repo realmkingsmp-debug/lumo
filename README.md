@@ -12,7 +12,7 @@ node server.js
 
 Öffne [http://localhost:8080](http://localhost:8080). Healthcheck: `/health`.
 
-Railway setzt `PORT` automatisch.
+Railway setzt `PORT` automatisch. Pushes auf `main` lösen das Deploy aus (GitHub Action → Railway Service `lumo`).
 
 ## Stack
 
