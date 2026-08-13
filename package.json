@@ -1,0 +1,12 @@
+{
+  "name": "lumo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lumo — Englisch lernen ohne Katalog",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
