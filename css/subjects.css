@@ -76,6 +76,25 @@
 .subject-examples span { display: block; padding: 10px 12px; border-radius: 12px; background: var(--paper); color: var(--ink-soft); }
 .subject-result-icon { width: 74px; height: 74px; display: grid; place-items: center; margin: 0 auto 10px; border-radius: 22px; font: 700 1.8rem Fraunces, Georgia, serif; background: var(--paper-2); }
 .subject-studio-card { background: linear-gradient(145deg, #e9e1f5, #e5f3ef); }
+.curriculum-section { margin-top: 24px; }
+.curriculum-group-label { text-transform: uppercase; letter-spacing: .14em; font-size: .72rem; font-weight: 750; color: var(--ink-soft); margin: 0 0 8px; }
+.curriculum-card { border: 1px solid var(--line); border-radius: 17px; background: var(--card); margin: 8px 0; overflow: hidden; }
+.curriculum-card summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; padding: 15px 17px; list-style: none; }
+.curriculum-card summary::-webkit-details-marker { display: none; }
+.curriculum-card summary b, .curriculum-card summary small { display: block; }
+.curriculum-card summary small { color: var(--ink-soft); font-size: .82rem; margin-top: 2px; }
+.curriculum-card summary i { font-style: normal; color: var(--ink-soft); transition: transform .2s; }
+.curriculum-card[open] summary i { transform: rotate(180deg); }
+.topic-list { border-top: 1px solid var(--line); padding: 7px 10px 10px; }
+.topic-item { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 9px 7px; border-radius: 10px; color: var(--ink-soft); }
+.topic-item > span { font-weight: 750; color: var(--ink-soft); }
+.topic-item b { font-size: .9rem; font-weight: 550; }
+.topic-item em { font-size: .76rem; font-style: normal; color: var(--ink-soft); }
+a.topic-item { text-decoration: none; }
+a.topic-item.active { color: var(--ink); background: #f4effa; }
+a.topic-item.active > span, a.topic-item.active em { color: #7055a6; }
+.subject-teal a.topic-item.active { background: #e8f4f1; }
+.subject-teal a.topic-item.active > span, .subject-teal a.topic-item.active em { color: #278579; }
 .writing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .writing-card { text-decoration: none; }
 .writing-card h3 { margin: 7px 0 5px; }

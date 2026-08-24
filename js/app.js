@@ -92,6 +92,11 @@
   function subjectUnlocked(subjectId, lesson) {
     const s = SUBJECTS[subjectId];
     const list = s?.lessons || [];
+    if (lesson.schoolYear) {
+      const sameYear = list.filter(l => l.schoolYear === lesson.schoolYear);
+      const index = sameYear.findIndex(l => l.id === lesson.id);
+      return index <= 0 || subjectDone(subjectId, sameYear[index - 1].id);
+    }
     const index = list.findIndex(l => l.id === lesson.id);
     return index <= 0 || subjectDone(subjectId, list[index - 1].id);
   }
@@ -247,13 +252,15 @@
         params.id = parts[2];
       } else if (parts[1] === "trainer") {
         view = "subject-trainer";
+      } else if (parts[1] === "stoffplan") {
+        view = "subject-curriculum";
       } else {
         view = "subject-home";
       }
     }
     else view = "landing";
 
-    const appViews = ["home", "learn", "lesson", "vocab", "deck", "grammar", "grammar-item", "profile", "sprint", "videos", "video", "studio", "stories", "story", "talks", "talk", "verbs", "hangman", "games", "writes", "write", "search", "subjects", "subject-home", "subject-lesson", "subject-trainer"];
+    const appViews = ["home", "learn", "lesson", "vocab", "deck", "grammar", "grammar-item", "profile", "sprint", "videos", "video", "studio", "stories", "story", "talks", "talk", "verbs", "hangman", "games", "writes", "write", "search", "subjects", "subject-home", "subject-lesson", "subject-trainer", "subject-curriculum"];
     if (appViews.includes(view) && !user.onboarded) {
       location.hash = "#/start";
       return;
@@ -314,6 +321,7 @@
         <nav>
           <a class="${active === "subject-home" ? "active" : ""}" href="#/${s.id}">Übersicht</a>
           <a class="${active === "subject-trainer" ? "active" : ""}" href="#/${s.id}/trainer">Trainer</a>
+          ${s.curriculum ? `<a class="${active === "subject-curriculum" ? "active" : ""}" href="#/${s.id}/stoffplan">Stoffplan</a>` : ""}
           <a class="${active === "subjects" ? "active" : ""}" href="#/faecher">Alle Fächer</a>
           <a href="#/app">Lumo Englisch</a>
         </nav>
@@ -352,6 +360,15 @@
     `);
   }
 
+  function subjectCurriculum() {
+    const s = SUBJECTS[params.subject];
+    if (!s || !s.curriculum) return subjects();
+    const interactive = new Map(s.lessons.filter(l => l.topicId).map(l => [l.topicId, l]));
+    const groups = [];
+    s.curriculum.forEach(year => { if (!groups.includes(year.group)) groups.push(year.group); });
+    return subjectShell(s.id, "subject-curriculum", `<a class="muted" href="#/${s.id}">← ${esc(s.name)}</a><div class="subject-heading ${s.tone}" style="margin-top:14px"><div class="subject-heading-icon">📚</div><div><p class="kicker">Stoffplan</p><h1 class="serif">Mathe Klasse 1 bis 13</h1><p>Der komplette Überblick von der Grundschule bis zur gymnasialen Oberstufe. Interaktive Themen sind direkt verlinkt. Die genaue Reihenfolge kann je nach Bundesland und Schulform abweichen.</p></div></div>${groups.map(group => `<section class="curriculum-section"><div class="curriculum-group-label">${esc(group)}</div>${s.curriculum.filter(y => y.group === group).map(year => `<details class="curriculum-card" ${year.id === "klasse-1" || year.id === "klasse-5" || year.id === "klasse-11" ? "open" : ""}><summary><span><b>${esc(year.label)}</b><small>${year.topics.length} Themen · ${year.lessonCount || 0} interaktiv</small></span><i>⌄</i></summary><div class="topic-list">${year.topics.map(([id, title]) => { const l = interactive.get(id); return l ? `<a class="topic-item active" href="#/${s.id}/lektion/${l.id}"><span>✓</span><b>${esc(title)}</b><em>Übung öffnen →</em></a>` : `<div class="topic-item"><span>·</span><b>${esc(title)}</b><em>Stoff</em></div>`; }).join("")}</div></details>`).join("")}</section>`).join("")}`);
+  }
+
   function subjectHome() {
     const s = SUBJECTS[params.subject];
     if (!s) return subjects();
@@ -366,7 +383,7 @@
         <div class="card subject-focus ${s.tone}"><div class="tiny">Heute</div><h2>${esc(next.title)}</h2><p>${esc(next.kicker)} · ${next.minutes} Min · ${next.xp} XP</p><div class="progress-mini"><span style="width:${Math.min(100, (today / goal) * 100)}%"></span></div><small>${today}/${goal} XP für deinen Tagesfokus</small><div style="margin-top:16px"><a class="btn subject-btn" href="#/${s.id}/lektion/${next.id}">Lektion starten →</a></div></div>
         <div class="card"><div class="tiny">Dein Stand</div><div class="big-stat-row"><strong>${done}/${s.lessons.length}</strong><span>Lektionen<br>geschafft</span></div><div class="subject-progress"><span style="width:${(done / s.lessons.length) * 100}%"></span></div><div class="subject-mini-stats"><span>⚡ ${st.xp} XP</span><span>🔥 ${st.streak} Tage</span><span>✓ ${st.correct} Treffer</span></div></div>
       </div>
-      <div class="subject-quick"><a class="quick-card ${s.tone}" href="#/${s.id}/trainer"><b>⚡ 10-Fragen-Trainer</b><span>Gemischte Aufgaben aus allen Themen</span></a><a class="quick-card" href="#/faecher"><b>＋ Fach wechseln</b><span>Deutsch, Englisch und mehr</span></a></div>
+      <div class="subject-quick"><a class="quick-card ${s.tone}" href="#/${s.id}/trainer"><b>⚡ 10-Fragen-Trainer</b><span>Gemischte Aufgaben aus allen Themen</span></a>${s.curriculum ? `<a class="quick-card" href="#/${s.id}/stoffplan"><b>📚 Vollständiger Stoffplan</b><span>Klasse 1 bis 13 · alle Themen</span></a>` : ""}<a class="quick-card" href="#/faecher"><b>＋ Fach wechseln</b><span>Deutsch, Englisch und mehr</span></a></div>
       <div class="row" style="margin:28px 0 10px"><h2 class="serif" style="margin:0">Dein Lernpfad</h2><span class="chip">${done}/${s.lessons.length}</span></div>
       <div class="subject-lessons">${s.lessons.map((l, i) => { const locked = !subjectUnlocked(s.id, l); const isDoneL = subjectDone(s.id, l.id); return `<a class="subject-lesson-row ${locked ? "lock" : ""}" href="${locked ? "#" : "#/${s.id}/lektion/" + l.id}"><span class="badge-emoji">${isDoneL ? "✓" : locked ? "🔒" : l.emoji}</span><span><b>${i + 1}. ${esc(l.title)}</b><small>${esc(l.kicker)} · ${l.minutes} Min · ${l.xp} XP</small></span><em>${isDoneL ? "fertig" : locked ? "später" : "öffnen"}</em></a>`; }).join("")}</div>
       <p class="muted subject-tip">${esc(s.tips[new Date().getDate() % s.tips.length])}</p>
@@ -1880,7 +1897,7 @@
       stories, story: storyView,
       talks, talk: talkView,
       verbs, hangman, writes, write: writeView, search,
-      subjects, "subject-home": subjectHome, "subject-lesson": subjectLessonView, "subject-trainer": subjectTrainer
+      subjects, "subject-home": subjectHome, "subject-lesson": subjectLessonView, "subject-trainer": subjectTrainer, "subject-curriculum": subjectCurriculum
     };
     const fn = map[view] || landing;
     if (view === "landing" || view === "onboard" || view === "placement") mobileNav.hidden = true;
