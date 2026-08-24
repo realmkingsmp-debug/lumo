@@ -1,8 +1,14 @@
 # Lumo
 
-Englisch lernen ohne Katalog. Ein Pfad statt 600 Aufgabennummern.
+Lernen ohne Katalog. Ein klarer Weg statt 600 Aufgabennummern.
 
-Kurze Lektionen (A1–B2), YouTube-Videos mit Quiz, Vokabeln mit Wiederholung, Geschichten, Dialoge, Schreiben, Suche.
+## Fächer
+
+- **Lumo Englisch:** Lektionen von A1 bis B2, YouTube-Videos mit Quiz, Vokabeln mit Wiederholung, Geschichten, Dialoge, Schreiben, Spiele und Suche.
+- **Lumo Mathe:** Rechnen, Brüche, Prozent, Terme, Gleichungen, Geometrie und Daten.
+- **Lumo Deutsch:** Satzbau, das/dass, seit/seid, Wortarten, Kommas, Fälle und Argumentieren.
+
+Mathe und Deutsch haben jeweils eigene Fortschritte, XP, Serien, Lektionen und einen gemischten 10-Fragen-Trainer. Alles funktioniert lokal im Browser — ohne Konto und ohne Backend.
 
 ## Lokal
 

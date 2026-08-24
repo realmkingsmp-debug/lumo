@@ -1,5 +1,6 @@
 (() => {
   const DATA = window.LUMO_DATA;
+  const SUBJECTS = window.LUMO_SUBJECTS || {};
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $("#app");
   const mobileNav = $("#mobile-nav");
@@ -20,6 +21,10 @@
     stories: [],
     talks: [],
     writings: {},
+    subjects: {
+      mathe: { xp: 0, completed: [], attempts: 0, correct: 0, lastActive: null, streak: 0, days: {} },
+      deutsch: { xp: 0, completed: [], attempts: 0, correct: 0, lastActive: null, streak: 0, days: {} }
+    },
     onboarded: false,
     created: Date.now()
   });
@@ -38,6 +43,12 @@
       u.stories = u.stories || [];
       u.talks = u.talks || [];
       u.writings = u.writings || {};
+      u.subjects = u.subjects || {};
+      Object.keys(SUBJECTS).forEach(id => {
+        u.subjects[id] = { ...defaultUser().subjects[id], ...(u.subjects[id] || {}) };
+        u.subjects[id].completed = u.subjects[id].completed || [];
+        u.subjects[id].days = u.subjects[id].days || {};
+      });
       return u;
     } catch {
       return defaultUser();
@@ -45,6 +56,48 @@
   }
   function save() {
     localStorage.setItem(STORE, JSON.stringify(user));
+  }
+
+  function subjectState(id) {
+    if (!user.subjects) user.subjects = {};
+    if (!user.subjects[id]) user.subjects[id] = { xp: 0, completed: [], attempts: 0, correct: 0, lastActive: null, streak: 0, days: {} };
+    user.subjects[id].completed = user.subjects[id].completed || [];
+    user.subjects[id].days = user.subjects[id].days || {};
+    return user.subjects[id];
+  }
+
+  function addSubjectXp(id, n) {
+    const s = subjectState(id);
+    const t = todayKey();
+    if (s.lastActive !== t) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const yk = y.toISOString().slice(0, 10);
+      s.streak = s.lastActive === yk ? (s.streak || 0) + 1 : 1;
+      s.lastActive = t;
+    }
+    s.xp += n;
+    s.days[t] = (s.days[t] || 0) + n;
+    save();
+  }
+
+  function subjectLessonById(subjectId, id) {
+    return SUBJECTS[subjectId]?.lessons.find(l => l.id === id);
+  }
+
+  function subjectDone(subjectId, id) {
+    return subjectState(subjectId).completed.includes(id);
+  }
+
+  function subjectUnlocked(subjectId, lesson) {
+    const s = SUBJECTS[subjectId];
+    const list = s?.lessons || [];
+    const index = list.findIndex(l => l.id === lesson.id);
+    return index <= 0 || subjectDone(subjectId, list[index - 1].id);
+  }
+
+  function subjectTodayXp(subjectId) {
+    return subjectState(subjectId).days[todayKey()] || 0;
   }
 
   function todayKey() {
@@ -186,9 +239,21 @@
       params.id = parts[1];
     }
     else if (p0 === "suche") view = "search";
+    else if (p0 === "faecher") view = "subjects";
+    else if (SUBJECTS[p0]) {
+      params.subject = p0;
+      if (parts[1] === "lektion" && parts[2]) {
+        view = "subject-lesson";
+        params.id = parts[2];
+      } else if (parts[1] === "trainer") {
+        view = "subject-trainer";
+      } else {
+        view = "subject-home";
+      }
+    }
     else view = "landing";
 
-    const appViews = ["home", "learn", "lesson", "vocab", "deck", "grammar", "grammar-item", "profile", "sprint", "videos", "video", "studio", "stories", "story", "talks", "talk", "verbs", "hangman", "games", "writes", "write", "search"];
+    const appViews = ["home", "learn", "lesson", "vocab", "deck", "grammar", "grammar-item", "profile", "sprint", "videos", "video", "studio", "stories", "story", "talks", "talk", "verbs", "hangman", "games", "writes", "write", "search", "subjects", "subject-home", "subject-lesson", "subject-trainer"];
     if (appViews.includes(view) && !user.onboarded) {
       location.hash = "#/start";
       return;
@@ -212,6 +277,7 @@
           <a class="${active === "learn" ? "active" : ""}" href="#/lernen">Lernpfad</a>
           <a class="${active === "videos" || active === "video" ? "active" : ""}" href="#/videos">Videos</a>
           <a class="${active === "vocab" || active === "deck" ? "active" : ""}" href="#/vokabeln">Vokabeln</a>
+          <a class="${["subjects","subject-home","subject-lesson","subject-trainer"].includes(active) ? "active" : ""}" href="#/faecher">Fächer</a>
           <a class="${["studio","grammar","grammar-item","stories","story","talks","talk","verbs","hangman","games","profile","search","write"].includes(active) ? "active" : ""}" href="#/studio">Studio</a>
         </nav>
         <div class="grow"></div>
@@ -237,6 +303,171 @@
       a.classList.toggle("active", a.dataset.nav === navKey);
     });
     return `<div class="app-shell">${side(active)}<main class="main fade-in">${inner}</main></div>`;
+  }
+
+  /* ---------- Fächer: eigene Lumo-Versionen ---------- */
+  function subjectSide(s, active) {
+    return `
+      <aside class="sidemenu subject-menu ${s.tone}">
+        <a class="brand" href="#/app"><img src="img/mascot.jpg" alt="" />Lumo</a>
+        <div class="subject-switcher"><span class="subject-icon">${s.icon}</span><div><strong>${esc(s.name)}</strong><small>eigener Lernpfad</small></div></div>
+        <nav>
+          <a class="${active === "subject-home" ? "active" : ""}" href="#/${s.id}">Übersicht</a>
+          <a class="${active === "subject-trainer" ? "active" : ""}" href="#/${s.id}/trainer">Trainer</a>
+          <a class="${active === "subjects" ? "active" : ""}" href="#/faecher">Alle Fächer</a>
+          <a href="#/app">Lumo Englisch</a>
+        </nav>
+        <div class="grow"></div>
+        <div class="userpill"><div class="avatar">${esc(initials())}</div><div><strong>${esc(user.name || "Gast")}</strong><small>${subjectState(s.id).xp} XP · ${subjectState(s.id).streak} Tage</small></div></div>
+      </aside>`;
+  }
+
+  function subjectShell(subjectId, active, inner) {
+    const s = SUBJECTS[subjectId];
+    mobileNav.hidden = false;
+    mobileNav.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.dataset.nav === "studio"));
+    return `<div class="app-shell subject-app subject-${s.tone}">${subjectSide(s, active)}<main class="main fade-in">${inner}</main></div>`;
+  }
+
+  function subjects() {
+    return shell("subjects", `
+      <p class="kicker">Lumo wächst mit dir</p>
+      <h1 class="serif" style="font-size:2.35rem;margin:4px 0 8px">Ein Weg. Mehrere Fächer.</h1>
+      <p class="muted" style="max-width:58ch">Lumo ist nicht nur Englisch. Jedes Fach bekommt seinen eigenen Lernpfad, eigene Beispiele und einen eigenen Trainer — aber dieselbe ruhige Idee: kurz lernen, direkt anwenden, später wiederholen.</p>
+      <div class="subject-grid" style="margin-top:22px">
+        ${Object.values(SUBJECTS).map(s => {
+          const st = subjectState(s.id);
+          const done = st.completed.length;
+          const next = s.lessons.find(l => !subjectDone(s.id, l.id));
+          return `<a class="subject-card ${s.tone}" href="#/${s.id}">
+            <div class="subject-card-top"><span class="subject-icon">${s.icon}</span><span class="chip">${done}/${s.lessons.length} Lektionen</span></div>
+            <h2>${esc(s.name)}</h2><p>${esc(s.tagline)}</p>
+            <div class="subject-progress"><span style="width:${(done / s.lessons.length) * 100}%"></span></div>
+            <small>${next ? "Als Nächstes: " + esc(next.title) : "Pfad abgeschlossen — stark!"}</small>
+          </a>`;
+        }).join("")}
+        <div class="subject-card coming"><div class="subject-card-top"><span class="subject-icon">✦</span><span class="chip">bald</span></div><h2>Lumo Natur</h2><p>Naturwissenschaften in kleinen Experimenten.</p><div class="coming-line">Dein nächstes Fach?</div></div>
+      </div>
+      <div class="card subject-principles" style="margin-top:18px"><div><div class="tiny">Was gleich bleibt</div><h3>Dein Fortschritt gehört dir.</h3></div><p class="muted">Alle Fächer teilen Tagesfokus, Feedback und eine klare nächste Aufgabe. Die Inhalte und Statistiken bleiben getrennt, damit Mathe nicht deine Englisch-Serie überschreibt.</p></div>
+    `);
+  }
+
+  function subjectHome() {
+    const s = SUBJECTS[params.subject];
+    if (!s) return subjects();
+    const st = subjectState(s.id);
+    const done = st.completed.length;
+    const next = s.lessons.find(l => !subjectDone(s.id, l.id)) || s.lessons[0];
+    const today = subjectTodayXp(s.id);
+    const goal = 20;
+    return subjectShell(s.id, "subject-home", `
+      <div class="subject-heading ${s.tone}"><div class="subject-heading-icon">${s.icon}</div><div><p class="kicker">Dein ${esc(s.short)}-Pfad</p><h1 class="serif">${esc(s.name)}</h1><p>${esc(s.description)}</p></div></div>
+      <div class="grid-2 subject-stat-grid" style="margin-top:20px">
+        <div class="card subject-focus ${s.tone}"><div class="tiny">Heute</div><h2>${esc(next.title)}</h2><p>${esc(next.kicker)} · ${next.minutes} Min · ${next.xp} XP</p><div class="progress-mini"><span style="width:${Math.min(100, (today / goal) * 100)}%"></span></div><small>${today}/${goal} XP für deinen Tagesfokus</small><div style="margin-top:16px"><a class="btn subject-btn" href="#/${s.id}/lektion/${next.id}">Lektion starten →</a></div></div>
+        <div class="card"><div class="tiny">Dein Stand</div><div class="big-stat-row"><strong>${done}/${s.lessons.length}</strong><span>Lektionen<br>geschafft</span></div><div class="subject-progress"><span style="width:${(done / s.lessons.length) * 100}%"></span></div><div class="subject-mini-stats"><span>⚡ ${st.xp} XP</span><span>🔥 ${st.streak} Tage</span><span>✓ ${st.correct} Treffer</span></div></div>
+      </div>
+      <div class="subject-quick"><a class="quick-card ${s.tone}" href="#/${s.id}/trainer"><b>⚡ 10-Fragen-Trainer</b><span>Gemischte Aufgaben aus allen Themen</span></a><a class="quick-card" href="#/faecher"><b>＋ Fach wechseln</b><span>Deutsch, Englisch und mehr</span></a></div>
+      <div class="row" style="margin:28px 0 10px"><h2 class="serif" style="margin:0">Dein Lernpfad</h2><span class="chip">${done}/${s.lessons.length}</span></div>
+      <div class="subject-lessons">${s.lessons.map((l, i) => { const locked = !subjectUnlocked(s.id, l); const isDoneL = subjectDone(s.id, l.id); return `<a class="subject-lesson-row ${locked ? "lock" : ""}" href="${locked ? "#" : "#/${s.id}/lektion/" + l.id}"><span class="badge-emoji">${isDoneL ? "✓" : locked ? "🔒" : l.emoji}</span><span><b>${i + 1}. ${esc(l.title)}</b><small>${esc(l.kicker)} · ${l.minutes} Min · ${l.xp} XP</small></span><em>${isDoneL ? "fertig" : locked ? "später" : "öffnen"}</em></a>`; }).join("")}</div>
+      <p class="muted subject-tip">${esc(s.tips[new Date().getDate() % s.tips.length])}</p>
+    `);
+  }
+
+  function startSubjectLesson(subjectId, id) {
+    const lesson = subjectLessonById(subjectId, id);
+    if (!lesson) return;
+    session = { kind: "subject-lesson", subject: subjectId, id, i: 0, correct: 0, judged: false, sel: null, awarded: false };
+  }
+
+  function renderSubjectQuestion(q, prefix = "subject") {
+    if (q.type === "mc") {
+      return `<div class="q-prompt">${esc(q.prompt)}</div><div class="options" id="${prefix}-opts">${q.options.map((o, i) => `<button class="opt ${session.sel === i ? "sel" : ""}" data-i="${i}">${esc(o)}</button>`).join("")}</div>`;
+    }
+    return `<div class="q-prompt">${esc(q.prompt)}</div>${q.hint ? `<p class="muted">${esc(q.hint)}</p>` : ""}<input class="answer-input" id="${prefix}-answer" autocomplete="off" placeholder="Deine Antwort" />`;
+  }
+
+  function subjectQuestionLabel(q) {
+    return q.type === "mc" ? "Auswahl" : "Einsetzen";
+  }
+
+  function subjectLessonView() {
+    const s = SUBJECTS[params.subject];
+    const lesson = subjectLessonById(params.subject, params.id);
+    if (!s || !lesson) return subjects();
+    if (!session || session.kind !== "subject-lesson" || session.subject !== s.id || session.id !== lesson.id) startSubjectLesson(s.id, lesson.id);
+    const total = lesson.questions.length + 1;
+    const step = session.i;
+    if (step === 0) return subjectShell(s.id, "subject-home", `<div class="player"><div class="topbar"><a class="icon-btn" href="#/${s.id}">✕</a><div class="bar"><span style="width:0%"></span></div></div><article class="play-card subject-theory"><div class="tiny">${esc(lesson.level)} · ${esc(lesson.kicker)}</div><h2>${esc(lesson.theory.title)}</h2><p class="muted">${esc(lesson.theory.lead)}</p><div class="theory-points">${lesson.theory.points.map(p => `<div><b>${esc(p.h)}</b><span>${esc(p.p)}</span></div>`).join("")}</div><div class="tiny">Beispiele</div><div class="subject-examples">${lesson.theory.examples.map(x => `<span>${esc(x)}</span>`).join("")}</div></article><div class="player-actions"><button class="btn subject-btn" id="subject-start">Üben →</button></div></div>`);
+    if (step > lesson.questions.length) {
+      const acc = Math.round((session.correct / lesson.questions.length) * 100);
+      return subjectShell(s.id, "subject-home", `<div class="player"><article class="play-card result subject-result"><div class="subject-result-icon">${s.icon}</div><div class="tiny">Lektion geschafft</div><h2>${esc(lesson.title)}</h2><p class="muted">${session.correct} von ${lesson.questions.length} richtig · ${acc}%</p><div class="xp">+${Math.max(8, Math.round(lesson.xp * (0.5 + acc / 200)))} XP</div><div class="player-actions" style="justify-content:center"><a class="btn ghost" href="#/${s.id}">Pfad</a><a class="btn subject-btn" href="#/${s.id}/trainer">Weiter trainieren</a></div></article></div>`);
+    }
+    const q = lesson.questions[step - 1];
+    return subjectShell(s.id, "subject-home", `<div class="player"><div class="topbar"><a class="icon-btn" href="#/${s.id}">✕</a><div class="bar"><span style="width:${(step / total) * 100}%"></span></div><span class="muted">${step}/${lesson.questions.length}</span></div><article class="play-card"><div class="tiny">${subjectQuestionLabel(q)} · ${esc(lesson.title)}</div>${renderSubjectQuestion(q)}<div id="subject-fb"></div></article><div class="player-actions"><button class="btn subject-btn" id="subject-check" ${session.judged ? "hidden" : ""}>Prüfen</button><button class="btn sage" id="subject-next" ${session.judged ? "" : "hidden"}>Weiter</button></div></div>`);
+  }
+
+  function gradeSubjectQuestion(q, prefix = "subject") {
+    if (q.type === "mc") return session.sel != null && session.sel === q.answer;
+    const answer = $("#" + prefix + "-answer")?.value || "";
+    return !!answer.trim() && okAnswer(answer, q.accept);
+  }
+
+  function showSubjectFeedback(good, q, prefix = "subject") {
+    const box = $("#" + prefix + "-fb");
+    if (!box) return;
+    const right = q.type === "mc" ? q.options[q.answer] : q.accept[0];
+    box.innerHTML = `<div class="feedback ${good ? "good" : "bad"}">${good ? "Stimmt." : `Fast. Richtig wäre: <b>${esc(right)}</b>.`}${q.tip ? " " + esc(q.tip) : ""}</div>`;
+  }
+
+  function bindSubjectLesson() {
+    const s = SUBJECTS[params.subject];
+    const lesson = subjectLessonById(params.subject, params.id);
+    if (!s || !lesson || !session || session.kind !== "subject-lesson") return;
+    $("#subject-start")?.addEventListener("click", () => { session.i = 1; session.judged = false; session.sel = null; render(); });
+    if (session.i === 0 || session.i > lesson.questions.length) return;
+    const q = lesson.questions[session.i - 1];
+    $("#subject-opts")?.addEventListener("click", e => { const b = e.target.closest(".opt"); if (!b || session.judged) return; session.sel = Number(b.dataset.i); $("#subject-opts").querySelectorAll(".opt").forEach(x => x.classList.toggle("sel", x === b)); });
+    $("#subject-check")?.addEventListener("click", () => {
+      if (session.judged) return;
+      if (q.type === "mc" && session.sel == null) return;
+      if (q.type === "fill" && !( $("#subject-answer")?.value || "" ).trim()) return;
+      const good = gradeSubjectQuestion(q);
+      session.judged = true;
+      const st = subjectState(s.id);
+      st.attempts = (st.attempts || 0) + 1;
+      if (good) { session.correct++; st.correct = (st.correct || 0) + 1; }
+      if (q.type === "mc") document.querySelectorAll("#subject-opts .opt").forEach(el => { const i = Number(el.dataset.i); if (i === q.answer) el.classList.add("good"); if (i === session.sel && !good) el.classList.add("bad"); });
+      showSubjectFeedback(good, q);
+      $("#subject-check").hidden = true; $("#subject-next").hidden = false;
+      save();
+    });
+    $("#subject-next")?.addEventListener("click", () => { session.i++; session.judged = false; session.sel = null; if (session.i > lesson.questions.length && !session.awarded) { const st = subjectState(s.id); if (!st.completed.includes(lesson.id)) st.completed.push(lesson.id); addSubjectXp(s.id, Math.max(8, Math.round(lesson.xp * (0.5 + session.correct / lesson.questions.length / 2)))); session.awarded = true; } render(); });
+  }
+
+  function startSubjectTrainer(subjectId) {
+    const s = SUBJECTS[subjectId];
+    const pool = s.lessons.flatMap(l => l.questions.map(q => ({ ...q, lessonTitle: l.title })));
+    session = { kind: "subject-trainer", subject: subjectId, queue: shuffle(pool).slice(0, 10), i: 0, correct: 0, judged: false, sel: null, awarded: false };
+  }
+
+  function subjectTrainer() {
+    const s = SUBJECTS[params.subject];
+    if (!s) return subjects();
+    if (!session || session.kind !== "subject-trainer" || session.subject !== s.id) startSubjectTrainer(s.id);
+    if (session.i >= session.queue.length) return subjectShell(s.id, "subject-trainer", `<div class="player"><article class="play-card result subject-result"><div class="subject-result-icon">⚡</div><div class="tiny">Trainer beendet</div><h2>${session.correct}/${session.queue.length} richtig</h2><p class="muted">Du hast Themen aus dem ganzen ${esc(s.short)}-Pfad gemischt.</p><div class="xp">+${12 + session.correct * 2} XP</div><div class="player-actions" style="justify-content:center"><button class="btn subject-btn" id="trainer-again">Nochmal</button><a class="btn ghost" href="#/${s.id}">Zum Pfad</a></div></article></div>`);
+    const q = session.queue[session.i];
+    return subjectShell(s.id, "subject-trainer", `<div class="player"><div class="topbar"><a class="icon-btn" href="#/${s.id}">✕</a><div class="bar"><span style="width:${(session.i / session.queue.length) * 100}%"></span></div><span class="muted">${session.i + 1}/10</span></div><article class="play-card"><div class="tiny">⚡ Trainer · ${esc(q.lessonTitle)}</div>${renderSubjectQuestion(q, "trainer")}<div id="trainer-fb"></div></article><div class="player-actions"><button class="btn subject-btn" id="trainer-check" ${session.judged ? "hidden" : ""}>Prüfen</button><button class="btn sage" id="trainer-next" ${session.judged ? "" : "hidden"}>Nächste</button></div></div>`);
+  }
+
+  function bindSubjectTrainer() {
+    const s = SUBJECTS[params.subject];
+    if (!s || !session || session.kind !== "subject-trainer") return;
+    $("#trainer-again")?.addEventListener("click", () => { startSubjectTrainer(s.id); render(); });
+    if (session.i >= session.queue.length) return;
+    const q = session.queue[session.i];
+    $("#trainer-opts")?.addEventListener("click", e => { const b = e.target.closest(".opt"); if (!b || session.judged) return; session.sel = Number(b.dataset.i); $("#trainer-opts").querySelectorAll(".opt").forEach(x => x.classList.toggle("sel", x === b)); });
+    $("#trainer-check")?.addEventListener("click", () => { if (session.judged || (q.type === "mc" && session.sel == null) || (q.type === "fill" && !( $("#trainer-answer")?.value || "" ).trim())) return; const good = gradeSubjectQuestion(q, "trainer"); session.judged = true; const st = subjectState(s.id); st.attempts = (st.attempts || 0) + 1; if (good) { session.correct++; st.correct = (st.correct || 0) + 1; } if (q.type === "mc") document.querySelectorAll("#trainer-opts .opt").forEach(el => { const i = Number(el.dataset.i); if (i === q.answer) el.classList.add("good"); if (i === session.sel && !good) el.classList.add("bad"); }); showSubjectFeedback(good, q, "trainer"); $("#trainer-check").hidden = true; $("#trainer-next").hidden = false; save(); });
+    $("#trainer-next")?.addEventListener("click", () => { session.i++; session.judged = false; session.sel = null; if (session.i >= session.queue.length && !session.awarded) { addSubjectXp(s.id, 12 + session.correct * 2); session.awarded = true; } render(); });
   }
 
   /* ---------- Landing ---------- */
@@ -270,6 +501,12 @@
         <div class="stat"><b>${DATA.videos.length}</b><span>YouTube-Lernvideos mit Quiz</span></div>
         <div class="stat"><b>${DATA.decks.length}</b><span>Vokabeldecks mit Wiederholung</span></div>
         <div class="stat"><b>10</b><span>Minuten reichen für heute</span></div>
+      </section>
+      <section class="section subject-promo">
+        <div class="row"><div><p class="kicker">Neu in Lumo</p><h2>Lernen ist größer als Englisch.</h2><p class="sub">Derselbe klare Weg jetzt auch für Mathe und Deutsch.</p></div><a class="btn ghost" href="#/faecher">Fächer ansehen →</a></div>
+        <div class="subject-grid landing-subjects">
+          ${Object.values(SUBJECTS).map(s => `<a class="subject-card ${s.tone}" href="#/${s.id}"><div class="subject-card-top"><span class="subject-icon">${s.icon}</span><span class="chip">${s.lessons.length} Lektionen</span></div><h2>${esc(s.name)}</h2><p>${esc(s.tagline)}</p><small>${esc(s.description)}</small></a>`).join("")}
+        </div>
       </section>
       <section class="section" id="so">
         <h2>Was an der alten Seite hakt</h2>
@@ -556,6 +793,11 @@
           <div><strong>Schnellrunde</strong><div class="muted">60 Sekunden, nur Instinkt</div></div>
           <span class="muted">→</span>
         </a>
+        <a class="path-item" href="#/faecher">
+          <div class="dot">✦</div>
+          <div><strong>Andere Fächer</strong><div class="muted">Lumo Mathe und Lumo Deutsch</div></div>
+          <span class="muted">→</span>
+        </a>
       </div>
       <p class="muted" style="margin-top:28px">${esc(DATA.tips[new Date().getDate() % DATA.tips.length])}</p>
     `);
@@ -840,7 +1082,7 @@
       <div class="row">
         <div>
           <p class="kicker">Wortschatz</p>
-          <h1 class="serif" style="font-size:2.2rem;margin:4px 0">Karten, die zurückkommen</mmen</h1>
+          <h1 class="serif" style="font-size:2.2rem;margin:4px 0">Karten, die zurückkommen</h1>
         </div>
         <a class="btn ghost" href="#/schnell">Schnellrunde</a>
       </div>
@@ -1165,6 +1407,7 @@
         <a class="card clickable" href="#/schreiben"><div class="tiny">Schreiben</div><h3>Vier Prompts</h3><p class="muted" style="margin:0">Von der Vorstellung bis zur Mail</p></a>
         <a class="card clickable" href="#/suche"><div class="tiny">Finden</div><h3>Suche</h3><p class="muted" style="margin:0">Lektionen, Videos, Wörter</p></a>
         <a class="card clickable" href="#/einstufung"><div class="tiny">Check</div><h3>Einstufung</h3><p class="muted" style="margin:0">Zehn Sätze, neues Niveau</p></a>
+        <a class="card clickable subject-studio-card" href="#/faecher"><div class="tiny">Neu · Fächer</div><h3>Mathe & Deutsch</h3><p class="muted" style="margin:0">Eigene Lernpfade mit Trainer</p></a>
       </div>
     `);
   }
@@ -1593,7 +1836,8 @@
       videos, video: videoView,
       stories, story: storyView,
       talks, talk: talkView,
-      verbs, hangman
+      verbs, hangman,
+      subjects, "subject-home": subjectHome, "subject-lesson": subjectLessonView, "subject-trainer": subjectTrainer
     };
     const fn = map[view] || landing;
     if (view === "landing" || view === "onboard" || view === "placement") mobileNav.hidden = true;
@@ -1610,7 +1854,9 @@
       story: bindStory,
       talk: bindTalk,
       verbs: bindVerbs,
-      hangman: bindHang
+      hangman: bindHang,
+      "subject-lesson": bindSubjectLesson,
+      "subject-trainer": bindSubjectTrainer
     };
     binders[view]?.();
   }
