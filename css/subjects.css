@@ -76,6 +76,25 @@
 .subject-examples span { display: block; padding: 10px 12px; border-radius: 12px; background: var(--paper); color: var(--ink-soft); }
 .subject-result-icon { width: 74px; height: 74px; display: grid; place-items: center; margin: 0 auto 10px; border-radius: 22px; font: 700 1.8rem Fraunces, Georgia, serif; background: var(--paper-2); }
 .subject-studio-card { background: linear-gradient(145deg, #e9e1f5, #e5f3ef); }
+.writing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.writing-card { text-decoration: none; }
+.writing-card h3 { margin: 7px 0 5px; }
+.writing-card p { min-height: 48px; margin-bottom: 12px; }
+.writing-card > span { color: var(--coral-deep); font-weight: 650; font-size: .88rem; }
+.writing-prompt { background: #fff4f1; }
+.writing-hints { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.hint-chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 11px; color: var(--ink-soft); }
+.writing-area { width: 100%; min-height: 210px; resize: vertical; border: 1.5px solid var(--line); border-radius: 18px; background: var(--card); padding: 16px; font: 1rem/1.65 Inter, sans-serif; margin: 8px 0 10px; }
+.writing-area:focus, .search-box:focus { outline: 3px solid rgba(232,93,76,.18); border-color: var(--coral); }
+.sample-box { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: var(--paper-2); color: var(--ink-soft); }
+.sample-box summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+.sample-box p { white-space: pre-line; }
+.search-group { margin-top: 22px; }
+.search-group h2 { font-size: 1.35rem; margin: 0; }
+
+@media (max-width: 880px) {
+  .writing-grid { grid-template-columns: 1fr; }
+}
 .landing-subjects { grid-template-columns: 1fr 1fr; }
 .landing-subjects .subject-card { min-height: 190px; }
 

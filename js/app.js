@@ -1826,6 +1826,49 @@
     });
   }
 
+  /* ---------- Schreiben & Suche ---------- */
+  function writes() {
+    return shell("studio", `<a class="muted" href="#/studio">← Studio</a><p class="kicker" style="margin-top:14px">Schreiben</p><h1 class="serif" style="font-size:2.2rem;margin:4px 0 8px">Worte werden besser, wenn sie raus dürfen.</h1><p class="muted">Vier Aufgaben mit Satzstartern, Mustertext und genug Platz für deine Version.</p><div class="writing-grid" style="margin-top:18px">${(DATA.writes || []).map(w => `<a class="card clickable writing-card" href="#/schreiben/${w.id}"><div class="tiny">${esc(w.level)} · ${user.writings[w.id] ? "gespeichert" : "offen"}</div><h3>${esc(w.title)}</h3><p class="muted">${esc(w.prompt)}</p><span>${user.writings[w.id] ? "Weiter bearbeiten →" : "Aufgabe öffnen →"}</span></a>`).join("")}</div>`);
+  }
+
+  function writeView() {
+    const w = (DATA.writes || []).find(x => x.id === params.id);
+    if (!w) return shell("studio", "<p>Schreibaufgabe nicht gefunden.</p>");
+    const saved = typeof user.writings[w.id] === "string" ? user.writings[w.id] : (user.writings[w.id]?.text || "");
+    return shell("studio", `<a class="muted" href="#/schreiben">← Schreiben</a><div class="tiny" style="margin-top:14px">${esc(w.level)} · Schreibaufgabe</div><h1 class="serif" style="font-size:2.15rem;margin:4px 0 8px">${esc(w.title)}</h1><div class="card writing-prompt"><strong>Deine Aufgabe</strong><p style="margin:6px 0 0">${esc(w.prompt)}</p></div><div class="tiny" style="margin-top:18px">Hilfen</div><div class="writing-hints">${w.hints.map(h => `<button class="hint-chip" data-hint="${esc(h)}">${esc(h)}</button>`).join("")}</div><textarea class="writing-area" id="writing-area" placeholder="Schreib hier deine Version …">${esc(saved)}</textarea><div class="row"><span class="muted" id="word-count">0 Wörter</span><button class="btn coral" id="save-writing">Speichern & abschließen</button></div><details class="sample-box"><summary>Mustertext erst danach ansehen</summary><p>${esc(w.sample)}</p></details>`);
+  }
+
+  function bindWrite() {
+    const w = (DATA.writes || []).find(x => x.id === params.id);
+    const area = $("#writing-area");
+    if (!w || !area) return;
+    const count = () => { const n = norm(area.value).split(" ").filter(Boolean).length; const box = $("#word-count"); if (box) box.textContent = n + (n === 1 ? " Wort" : " Wörter"); };
+    count();
+    area.addEventListener("input", count);
+    document.querySelectorAll("[data-hint]").forEach(b => b.addEventListener("click", () => { area.value += (area.value ? " " : "") + b.dataset.hint; area.focus(); count(); }));
+    $("#save-writing")?.addEventListener("click", () => { const text = area.value.trim(); if (!text) { area.focus(); return; } const first = !user.writings[w.id]; user.writings[w.id] = text; if (first) addXp(12); else save(); location.hash = "#/schreiben"; });
+  }
+
+  function search() {
+    const q = (params.q || "").trim().toLowerCase();
+    const hit = (text) => !q || String(text || "").toLowerCase().includes(q);
+    const lessons = DATA.lessons.filter(l => hit([l.title, l.kicker, l.level, l.theory?.lead].join(" "))).slice(0, 8);
+    const videos = (DATA.videos || []).filter(v => hit([v.title, v.ch, v.topic, v.blurb].join(" "))).slice(0, 8);
+    const decks = (DATA.decks || []).filter(d => hit([d.title, d.blurb, ...(d.cards || []).map(c => c.en + " " + c.de)].join(" "))).slice(0, 8);
+    const grammarHits = (DATA.grammar || []).filter(g => hit([g.title, g.teaser, ...(g.body || []).map(x => x.p)].join(" "))).slice(0, 8);
+    const subjectHits = Object.values(SUBJECTS).filter(s => hit([s.name, s.description, ...s.lessons.map(l => l.title)].join(" ")));
+    const total = lessons.length + videos.length + decks.length + grammarHits.length + subjectHits.length;
+    const empty = q && !total ? `<div class="card"><h3>Nichts gefunden</h3><p class="muted">Versuch es mit „Past“, „Prozent“ oder „Komma“.</p></div>` : "";
+    const resultBlock = (title, items) => !items.length ? "" : `<section class="search-group"><div class="row"><h2 class="serif">${title}</h2><span class="chip">${items.length}</span></div><div class="lesson-list">${items.map(x => x.html).join("")}</div></section>`;
+    return shell("search", `<a class="muted" href="#/studio">← Studio</a><p class="kicker" style="margin-top:14px">Finden</p><h1 class="serif" style="font-size:2.2rem;margin:4px 0 8px">Alles an einem Ort.</h1><input class="search-box" id="global-search" autofocus placeholder="Suche: Prozent, Present, Komma …" value="${esc(params.q || "")}" /><p class="muted">${q ? total + " Treffer für „" + esc(params.q) + "“" : "Durchsuche Lektionen, Videos, Wörter, Grammatik und Fächer."}</p>${empty}${resultBlock("Lektionen", lessons.map(l => ({ html: `<a class="lesson-row" href="#/lektion/${l.id}"><div class="badge-emoji">${l.emoji}</div><div><strong>${esc(l.title)}</strong><div class="muted">${esc(l.level)} · ${esc(l.kicker)}</div></div><span class="muted">→</span></a>` }))) || ""}${resultBlock("Videos", videos.map(v => ({ html: `<a class="lesson-row" href="#/videos/${v.id}"><div class="badge-emoji">▶</div><div><strong>${esc(v.title)}</strong><div class="muted">${esc(v.level)} · ${esc(v.ch)}</div></div><span class="muted">→</span></a>` }))) || ""}${resultBlock("Vokabeldecks", decks.map(d => ({ html: `<a class="lesson-row" href="#/vokabeln/${d.id}"><div class="badge-emoji">◈</div><div><strong>${esc(d.title)}</strong><div class="muted">${d.cards.length} Wörter</div></div><span class="muted">→</span></a>` }))) || ""}${resultBlock("Grammatik", grammarHits.map(g => ({ html: `<a class="lesson-row" href="#/grammatik/${g.id}"><div class="badge-emoji">Aa</div><div><strong>${esc(g.title)}</strong><div class="muted">${esc(g.teaser)}</div></div><span class="muted">→</span></a>` }))) || ""}${resultBlock("Fächer", subjectHits.map(s => ({ html: `<a class="lesson-row" href="#/${s.id}"><div class="badge-emoji">${s.icon}</div><div><strong>${esc(s.name)}</strong><div class="muted">${s.lessons.length} eigene Lektionen</div></div><span class="muted">→</span></a>` }))) || ""}`);
+  }
+
+  function bindSearch() {
+    const box = $("#global-search");
+    if (!box) return;
+    box.addEventListener("keydown", e => { if (e.key === "Enter") location.hash = "#/suche?q=" + encodeURIComponent(box.value); });
+  }
+
   /* ---------- Render ---------- */
   function render() {
     const map = {
@@ -1836,7 +1879,7 @@
       videos, video: videoView,
       stories, story: storyView,
       talks, talk: talkView,
-      verbs, hangman,
+      verbs, hangman, writes, write: writeView, search,
       subjects, "subject-home": subjectHome, "subject-lesson": subjectLessonView, "subject-trainer": subjectTrainer
     };
     const fn = map[view] || landing;
@@ -1855,6 +1898,8 @@
       talk: bindTalk,
       verbs: bindVerbs,
       hangman: bindHang,
+      write: bindWrite,
+      search: bindSearch,
       "subject-lesson": bindSubjectLesson,
       "subject-trainer": bindSubjectTrainer
     };
